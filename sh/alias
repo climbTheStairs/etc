@@ -1,5 +1,4 @@
-#!/bin/sh
-# Only ever modify master copy on arch:!
+#!/bin/bash
 # shellcheck disable=SC2139 # "expands when defined, not when used"
 readonly HT=$(printf \\t) CR=$(printf \\r) 2> /dev/null
 
@@ -25,6 +24,7 @@ alias ls='LC_ALL=C ls -kp --color --group-directories-first'
 alias magick='magick -define pdf:create-epoch=1 -define pdf:modify-epoch=1 -define pdf:title=' # reproducible
 alias mitmproxy='mitmproxy --set confdir="${XDG_CONFIG_HOME:-~/etc}/mitmproxy"'
 alias neofetch='neofetch --cpu_temp C'
+alias pup='pup --indent "$HT" --color'
 alias qmv='qmv -f do'
 alias quark='doas quark -lh 0.0.0.0'
 alias vim='vim -p'
@@ -32,7 +32,13 @@ alias yay='yay --aur'
 
 ## POSIX short commands
 alias '644=chmod -- 644'
-alias cv='command -v'
+cv() (
+	readonly r=$(command -v "$1")
+	if [ "$r" = "$1" ]
+		then type "$1"
+		else printf %s\\n "$r"
+	fi
+)
 alias date_http='date -u "+%a, %d %b %Y %H:%M:%S GMT"'
 alias la='ls -A'
 alias ll='ls -l'
@@ -41,8 +47,8 @@ alias mk=make
 alias mkd=mkdir
 alias pandocc='pandoc -V geometry:margin=1in -V linkcolor=blue'
 alias rmd=rmdir
-alias sortk="sort -t '$HT' -k"
-alias tabawk="awk -F '$HT' -v OFS='$HT'"
+alias sortk="sort -t'$HT' -k"
+alias tabawk="awk -F'$HT' -vOFS='$HT'"
 
 ## short commands
 alias '+x=chmod -- +x'				# non-std, see "3.10 Alias Name"
@@ -117,9 +123,8 @@ alias lf=lfcd
 # clear screen, mv cursor (1, 1), clear scrollback
 alias vicalx='"${EDITOR:-vi}" "$PWD.calx"'
 alias trim='rtrim | ltrim'
-#alias ltrim="sed -E 's/^[ $HT$CR]+//'"
 ltrim() { sed -E "s/^[ $HT$CR]+//" "$@"; }
-alias rtrim="sed -E 's/[ $HT$CR]+\$//'"
+rtrim() { sed -E "s/[ $HT$CR]+\$//" "$@"; }
 alias c='printf \\x1B[2J\\x1B[H\\x1B[3J'
 alias p='printf %s\\n'
 # this override GNU coreutils /bin/sum
@@ -138,10 +143,6 @@ alias ext='{ fname | sed "/[^.][.]/!s/.*//; s/.*[.]//"; }'
 alias tsv="{ column -ts '$HT' | less --chop-long-lines; }"
 alias valias='"$EDITOR" "${XDG_CONFIG_HOME:-~/etc}/sh/alias" && . "${XDG_CONFIG_HOME:-~/etc}/sh/alias"'
 #_alias fig='git --git-dir="${XDG_DATA_HOME:-~/sha}/fig" --work-tree="$HOME"'
-findtxt() {
-	d=$1; shift
-	find "$d" \( -name \*.txt -o -name \*.md -o -name \*.tsv \) "$@"
-}
 desc_get() {
 	key=$1; shift
 	awk -F "$HT" -v k="$key" '$1 == k {print $2}' "$@"
@@ -160,7 +161,7 @@ tar_xz_rm() {
 }
 
 sort_len() {
-	awk -F"$HT" -vOFS="$HT" '{print length, $0}' | sort -n "$@" | cut -f2
+	awk -F"$HT" -vOFS="$HT" '{print length, $0}' | sort -n "$@" | cut -f2-
 }
 
 mkcd() { mkdir -p -- "$1" && cd -- "$1"; }
@@ -214,16 +215,29 @@ silence_detect() (
 	ffmpeg -i "$f" -af silencedetect="noise=${threshold}dB:d=$min_dur" -f null -
 )
 
-grepr() {
-	dir=$1; shift
+myfind() (
+	d=$1; shift
+	find "$d" \
+		-type d \( -name .git -o -name .venv -o -name venv -o -name node_modules \) \! -prune \
+		-o -name '*' "$@"
+)
+
+findtxt() (
+	d=$1; shift
+	myfind "$d" \
+		\( -name \*.txt -o -name \*.md -o -name \*.tsv \) \
+		"$@"
+)
+
+grepr() (
+	d=$1; shift
+	set -- --color "$@" # non-std grep --color!
 	# `'grep'` quoted to prevent SC2033
-	find "$dir" \
-		-type d \( -name .git -o -name .venv -o -name venv -o -name node_modules \) \! -prune -o \
-		-type f -exec 'grep' --color "$@" {} + # --color is non-std
-}
+	myfind "$d" -type f -exec 'grep' "$@" {} +
+)
 
 # dep: tput cols
-alias fit='cut -c "-$(tput cols)"'
+alias fit='cut -c"-$(tput cols)"'
 
 # usage: doas txt_recover NUM DRIVE > OUTPUT
 # src: https://wiki.archlinux.org/title/file_recovery#Text_file_recovery
